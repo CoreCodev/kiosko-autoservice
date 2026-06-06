@@ -8,6 +8,8 @@ Un sistema de autoservicio completo diseñado para automatizar el flujo de pedid
 
 Este proyecto fue desarrollado desde cero con un enfoque en escalabilidad, separación de responsabilidades (API REST) e integración continua, demostrando habilidades sólidas en la construcción de soluciones modernas listas para el trabajo remoto.
 
+LINK: https://proyecto-auto-service.vercel.app/
+
 ---
 
 ## 🚀 Arquitectura y Tecnologías
