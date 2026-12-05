@@ -4,20 +4,20 @@ from decimal import Decimal
 import psycopg
 from fastapi import FastAPI, HTTPException
 from psycopg.rows import dict_row
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 app = FastAPI()
 
 
 class ItemPedido(BaseModel):
     id_producto: int
-    opciones: list[int] = []
+    opciones: list[int] = Field(default=[], max_length=20)
 
 
 class Pedido(BaseModel):
     metodo_pago: str
     total: Decimal
-    detalle_pedido: list[ItemPedido]
+    detalle_pedido: list[ItemPedido] = Field(max_length=50)  # demo pública: limita filas por pedido
 
 
 def conectar():
