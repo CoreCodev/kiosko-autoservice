@@ -24,12 +24,12 @@ document.querySelectorAll('.btn-seleccionar').forEach(boton => {
         zonaPersonalizacion.classList.remove('oculto');
 
         // Petición GET al backend
-        fetch(`https://proyecto-auto-service.onrender.com/modificadores/${productoActualSeleccionado.idDb}`)
+        fetch(`/api/modificadores/${productoActualSeleccionado.idDb}`)
         .then(res => res.json())
         .then(data => {
             contenedorMods.innerHTML = ''; // Limpiar mensaje
             
-            // Construir checkboxes según la respuesta de MySQL
+            // Construir checkboxes según la respuesta de la API
             for (const [categoria, opciones] of Object.entries(data)) {
                 let htmlCategoria = `<b>${categoria}</b><br>`;
                 
@@ -37,7 +37,7 @@ document.querySelectorAll('.btn-seleccionar').forEach(boton => {
                     const extraText = opc.precio > 0 ? `(+ S/ ${opc.precio.toFixed(2)})` : '(Gratis)';
                     htmlCategoria += `
                         <label style="display:block; margin-bottom:5px;">
-                            <input type="checkbox" name="modificador" value="${opc.precio}" data-nombre="${opc.nombre}"> 
+                            <input type="checkbox" name="modificador" value="${opc.precio}" data-id="${opc.id}" data-nombre="${opc.nombre}"> 
                             ${opc.nombre} ${extraText}
                         </label>`;
                 });
@@ -59,11 +59,13 @@ document.querySelector('.btn-agregar-ticket').addEventListener('click', () => {
     let subtotal = productoActualSeleccionado.precioBase;
     let cremasSeleccionadas = [];
     let extrasSeleccionados = [];
+    let opcionesIds = [];
 
     // Leer los inputs generados dinámicamente
     document.querySelectorAll('input[name="modificador"]:checked').forEach(cb => {
         const nombreMod = cb.getAttribute('data-nombre');
         const precioMod = parseFloat(cb.value);
+        opcionesIds.push(Number(cb.dataset.id));
 
         if (precioMod === 0) {
             cremasSeleccionadas.push(nombreMod);
@@ -74,6 +76,8 @@ document.querySelector('.btn-agregar-ticket').addEventListener('click', () => {
     });
 
     const nuevoItem = {
+        id_producto: productoActualSeleccionado.idDb,
+        opciones: opcionesIds,
         nombre: productoActualSeleccionado.nombre,
         cremas: cremasSeleccionadas,
         extras: extrasSeleccionados,
@@ -121,14 +125,14 @@ document.getElementById('btn-pagar').addEventListener('click', () => {
 
     const metodoPago = document.querySelector('input[name="metodo_pago"]:checked');
 
-    // JSON alineado estrictamente con schemas/pydantic_models.py
+    // El servidor recalcula el total con los precios de la base de datos
     const payloadBackend = {
         metodo_pago: metodoPago.value,
         total: totalPagar,
         detalle_pedido: ticketPedido
     };
 
-    fetch('https://proyecto-auto-service.onrender.com/comprar', {
+    fetch('/api/comprar', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json'

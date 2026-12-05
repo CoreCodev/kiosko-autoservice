@@ -1,77 +1,58 @@
-# 🍔 Kiosko Auto-Service - Sistema de Gestión de Pedidos
+# Kiosko Auto-Service
 
-![Estado](https://img.shields.io/badge/Estado-Producci%C3%B3n-success)
-![Arquitectura](https://img.shields.io/badge/Arquitectura-Full--Stack-blue)
-![Despliegue](https://img.shields.io/badge/Despliegue-100%25_Cloud-orange)
+Kiosko de autoservicio para un restaurante, hecho como proyecto de portafolio. El cliente elige productos, los personaliza (cremas, extras, tipo de leche), elige método de pago (Yape, Plin o efectivo) y recibe un número de operación.
 
-Un sistema de autoservicio completo diseñado para automatizar el flujo de pedidos en restaurantes o kioskos. Permite a los clientes seleccionar productos, añadir modificadores (cremas, extras, tipo de leche), elegir métodos de pago y generar vouchers automáticamente. 
+Demo: https://proyecto-auto-service.vercel.app/
 
-Este proyecto fue desarrollado desde cero con un enfoque en escalabilidad, separación de responsabilidades (API REST) e integración continua, demostrando habilidades sólidas en la construcción de soluciones modernas listas para el trabajo remoto.
+![Kiosko con un pedido en curso](images/captura-kiosko.png)
 
-LINK: https://proyecto-auto-service.vercel.app/
+## Stack
 
----
+- **Frontend:** HTML, CSS y JavaScript sin frameworks.
+- **Backend:** FastAPI (Python) como función de Vercel en `api/index.py`, en el mismo dominio que el frontend.
+- **Base de datos:** PostgreSQL en Neon, con `psycopg` y SQL directo (sin ORM).
 
-## 🚀 Arquitectura y Tecnologías
+El servidor recalcula el total con los precios guardados en la base de datos y rechaza el pedido si no coincide con el que envía el navegador. La venta, su detalle, los modificadores y el comprobante se guardan en una sola transacción.
 
-El proyecto está construido con una arquitectura Full-Stack, desplegado de manera independiente en servicios en la nube:
+## Base de datos
 
-* **Frontend:** HTML, CSS, JavaScript (Vanilla). Desplegado en **Vercel**.
-* **Backend:** Python con **FastAPI** y Uvicorn. Desplegado en **Render**.
-* **Base de Datos:** **MySQL 8.4** alojada en la nube mediante **Aiven**.
-* **Integración:** `pymysql` para la conexión y lectura de datos mediante cursores de diccionario.
+`base-datos-autoservice.sql` crea las tablas, la vista `VerVentasCompletas` (fechas en hora de Lima) y los datos iniciales. Se ejecuta una vez sobre una base vacía:
 
----
-
-## ⚙️ Características Principales
-
-1. **Catálogo Dinámico:** Gestión de productos base y sus categorías de modificadores asociadas.
-2. **Motor de Precios:** Cálculo automático de subtotales integrando el precio base y el costo adicional de los extras seleccionados.
-3. **Flujo de Operaciones:** Registro de clientes, boletas (Ventas) y métodos de pago (Yape, Plin, Efectivo).
-4. **Reportes SQL en Tiempo Real:** Implementación de Vistas SQL (`VerVentasCompletas`) que unifican 4 tablas distintas, normalizando la zona horaria UTC a hora local para la emisión de reportes financieros precisos.
-
----
-
-## 🗄️ Estructura de la Base de Datos
-
-La base de datos relacional está dividida en 3 módulos principales para garantizar la normalización:
-
-* **Catálogos Maestros:** `Productos_Base`, `Categorias_Modificador`, `Opciones_Modificador`, `Producto_Categoria` (Tabla puente), `Metodo_Pago`.
-* **Operaciones:** `Cliente`, `Ventas`, `Comprobante_Voucher`.
-* **Detalle Matemático:** `Detalle_Ventas`, `Seleccion_Modificadores`.
-
----
-
-## 🔧 Instalación y Despliegue Local
-
-Si deseas correr este proyecto en tu entorno local, sigue estos pasos:
-
-### 1. Clonar el repositorio
 ```bash
-git clone [https://github.com/TU_USUARIO/TU_REPOSITORIO.git](https://github.com/TU_USUARIO/TU_REPOSITORIO.git)
-cd TU_REPOSITORIO
-```
-###2. Configurar Variables de Entorno (.env)
-```
-Crea un archivo .env en la raíz del proyecto para conectar la API con la base de datos en Aiven. Asegúrate de nunca subir este archivo al repositorio.
-
-Fragmento de código
-DB_HOST=kiosko-autoservice-autoservice123.c.aivencloud.com
-DB_PORT=25481
-DB_USER=avnadmin
-DB_PASSWORD=tu_password_aqui
-DB_NAME=defaultdb
-```
-###3. Instalar Dependencias del Backend
-```Bash
-pip install -r requirements.txt
-```
-###4. Ejecutar el Servidor (FastAPI)
-```Bash
-uvicorn servidor:app --reload --host 0.0.0.0 --port 10000
-La API estará disponible en http://localhost:10000
+psql "$DATABASE_URL" -f base-datos-autoservice.sql
 ```
 
-###5. Configurar el Frontend
+## Correr en local
+
+Requiere Python 3.12+ y una base PostgreSQL con el esquema cargado.
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+export DATABASE_URL="postgresql://usuario:clave@host/base"
 ```
-Abre el archivo de JavaScript y asegúrate de que las rutas fetch apunten a tu servidor local (o a la URL de Render si estás probando la integración en la nube). Abre el archivo index.html en tu navegador para usar el Kiosko.
+
+- **Sitio completo (frontend + API):** `vercel dev` con la [CLI de Vercel](https://vercel.com/docs/cli).
+- **Solo la API:** `uvicorn api.index:app --reload` y abre http://localhost:8000/docs.
+
+## Pruebas
+
+Las pruebas usan un PostgreSQL desechable: **borran y recrean** la base indicada en `TEST_DATABASE_URL`.
+
+```bash
+docker run --rm -d --name kiosko-pg -e POSTGRES_PASSWORD=pg -p 55432:5432 postgres:17
+TEST_DATABASE_URL=postgresql://postgres:pg@localhost:55432/postgres python -m pytest
+docker stop kiosko-pg
+```
+
+## API
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/productos` | Lista de productos con su precio base. |
+| GET | `/api/modificadores/{id_producto}` | Opciones del producto agrupadas por categoría: `{"Extras": [{"id", "nombre", "precio"}]}`. |
+| POST | `/api/comprar` | Registra la venta. Cuerpo: `{"metodo_pago": "yape", "total": 17.5, "detalle_pedido": [{"id_producto": 1, "opciones": [2, 5]}]}`. Responde `{"id_venta", "total"}` o `400` si el total, el producto, una opción o el método de pago no son válidos. |
+
+## Despliegue
+
+En Vercel, `vercel.json` envía todas las rutas `/api/*` a `api/index.py`; el resto se sirve como archivos estáticos. La única configuración necesaria es la variable de entorno `DATABASE_URL` con la cadena de conexión de Neon.
